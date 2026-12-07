@@ -1,0 +1,4 @@
+product_id,title,price,stock,rating,availability_status,source_system,batch_id
+1,CI fixture product one,9.99,10,4.50,In Stock,fixture,inventory_ci
+2,CI fixture product two,19.99,5,4.00,Low Stock,fixture,inventory_ci
+3,CI fixture product three,29.99,0,3.50,Out of Stock,fixture,inventory_ci
