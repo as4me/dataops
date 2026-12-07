@@ -6,6 +6,7 @@
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -84,15 +85,19 @@ def load_inventory(url: str, batch_id: str) -> int:
 
 
 def main() -> int:
+    load_env()
     parser = argparse.ArgumentParser(description="Загрузка товаров DummyJSON в слой RAW")
-    parser.add_argument("--url", default=DEFAULT_URL, help="URL API DummyJSON")
+    parser.add_argument(
+        "--url",
+        default=os.getenv("DUMMYJSON_URL", DEFAULT_URL),
+        help="URL API DummyJSON (по умолчанию из DUMMYJSON_URL или стандартный)",
+    )
     parser.add_argument(
         "--batch-id",
         default=datetime.now(timezone.utc).strftime("inventory_%Y-%m-%d"),
         help="Идентификатор батча (по умолчанию — текущая дата)",
     )
     args = parser.parse_args()
-    load_env()
     return load_inventory(args.url, args.batch_id)
 
 

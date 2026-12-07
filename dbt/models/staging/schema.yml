@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_orders
-    description: "Очищенная модель заказов из слоя RAW: приведены типы и переименованы поля."
+    description: "Заказы из последнего снимка RAW (batch_id = max): приведены типы и переименованы поля."
     columns:
       - name: order_id
         description: "Уникальный идентификатор заказа."
