@@ -8,7 +8,7 @@ WITH latest_snapshot AS (
     WHERE batch_id = (SELECT MAX(batch_id) FROM {{ source('raw', 'raw_orders') }})
 )
 
-SELECT
+SELEC
     order_id,
     customer_id,
     order_status,
