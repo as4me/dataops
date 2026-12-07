@@ -242,6 +242,43 @@ dbt test --project-dir dbt --profiles-dir dbt --select stg_orders
 
 ---
 
+## Лаба 5: CI/CD
+
+Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Запускается на каждый Pull Request в `main`.
+
+Два job:
+
+1. **`python-checks`** — установка `requirements.txt`, проверка синтаксиса
+   (`python -m compileall`) и `pytest`.
+2. **`dbt-checks`** — запускается после `python-checks`, поднимает
+   PostgreSQL 16 как service container, создаёт схемы `ops`/`raw`,
+   загружает sample-данные и фикстуры, выполняет `raw_quality_check`,
+   затем `dbt parse`, `dbt compile`, `dbt run`, `dbt test`.
+
+CI не вызывает DummyJSON: товары берутся из
+`data/samples/inventory_sample.csv`, возвраты — из
+`data/returns/incoming/returns_2017-04-02.csv`. Ошибки не глотаются:
+`|| true` в workflow нет.
+
+Локальный запуск проверок:
+
+```powershell
+pip install -r requirements.txt
+python -m compileall -q ingestion scripts tests dag_orchestrator.py
+pytest -q
+```
+
+Документация:
+
+- [Окружения Dev/CI/Prod](docs/environments.md);
+- [Runbook отката](docs/runbooks/rollback.md).
+
+После merge в `main` обновляется код DAG/ingestion/dbt. Полный деплой в Prod
+в рамках лабы выполняется по runbook вручную: отдельного Prod-стенда нет.
+
+---
+
 ## Источники данных
 
 | Источник | Тип | Что загружаем |
@@ -261,8 +298,9 @@ dbt test --project-dir dbt --profiles-dir dbt --select stg_orders
 наличие данных, неотрицательный `refund_amount`, заполненный `order_id`,
 отсутствие дублей. В dbt добавлены тесты `not_null` и `unique` для `order_id`.
 
-Расширение до 10+ тестов по разным измерениям (completeness, uniqueness,
-referential integrity, validity, freshness, business rules) — следующая лаба.
+В CI добавлены unit-тесты (`pytest`): настройки подключения, загрузчики,
+проверки RAW и целостность sample-данных. Data-тесты dbt запускаются на
+реальной базе в job `dbt-checks`.
 
 ---
 
@@ -271,7 +309,8 @@ referential integrity, validity, freshness, business rules) — следующа
 - CORE и MART пока не реализованы: в dbt есть только STAGING.
 - Вместо Apache Airflow используется учебный оркестратор на Python
   (по условию практики 3 допускается замена с описанием перехода на Airflow).
-- CI/CD (GitHub Actions) появится в следующей лабораторной.
+- Отдельного Prod-стенда нет: деплой после merge описан в
+  `docs/environments.md` и `docs/runbooks/rollback.md`.
 - BI-дашборд пока не подключён.
 
 ---
@@ -283,3 +322,5 @@ referential integrity, validity, freshness, business rules) — следующа
 - [Критерии оценки](docs/GRADING.md)
 - [Архитектура](docs/architecture.md)
 - [Источники данных](docs/sources.md)
+- [Окружения Dev/CI/Prod](docs/environments.md)
+- [Runbook отката](docs/runbooks/rollback.md)

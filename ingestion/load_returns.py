@@ -37,7 +37,11 @@ def load_returns(date_str: str, file_path: Path | None = None) -> int:
         return 1
 
     print(f"--> Читаем файл {file_path}")
-    df = pd.read_csv(file_path)
+    try:
+        df = pd.read_csv(file_path)
+    except (pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+        print(f"ОШИБКА: не удалось прочитать {file_path}: {exc}", file=sys.stderr)
+        return 1
 
     missing = REQUIRED_COLUMNS - set(df.columns)
     if missing:
