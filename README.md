@@ -219,8 +219,9 @@ dbt run --project-dir dbt --profiles-dir dbt --select stg_orders
 dbt test --project-dir dbt --profiles-dir dbt --select stg_orders
 ```
 
-Модель `stg_orders` читает `source('raw', 'raw_orders')`, приводит типы и
-переименовывает поля. Описания модели и колонок — в `dbt/models/staging/schema.yml`.
+Модель `stg_orders` читает `source('raw', 'raw_orders')`, берёт последний снимок
+(`batch_id = max(batch_id)`), приводит типы и переименовывает поля.
+Описания модели и колонок — в `dbt/models/staging/schema.yml`.
 
 ### Git-история лабы 4
 

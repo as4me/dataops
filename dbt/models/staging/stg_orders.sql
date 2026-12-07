@@ -7,4 +7,4 @@ SELECT
     CAST(order_delivered_carrier_date AS TIMESTAMP) AS delivered_carrier_at,
     CAST(order_delivered_customer_date AS TIMESTAMP) AS delivered_customer_at,
     CAST(order_estimated_delivery_date AS TIMESTAMP) AS estimated_delivery_at
-FROM {{ source('raw', 'raw_orders') }}
+FROM {{ source('ops', 'orders') }}
