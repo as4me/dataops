@@ -40,4 +40,4 @@ jobs:
               port: 5432
               dbname: shop
               schema: staging" > profiles.yml
-        dbt parse --profiles-dir .
+        dbt compile --profiles-dir .
