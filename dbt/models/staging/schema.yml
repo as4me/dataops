@@ -13,7 +13,51 @@ models:
         description: "Идентификатор клиента, сделавшего заказ."
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
       - name: order_status
-        description: "Текущий статус заказа (delivered, shipped и т.д.)."
+        description: "Текущий статус заказа."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['delivered', 'shipped', 'invoiced', 'processing']
       - name: purchased_at
         description: "Дата и время оформления заказа."
+        data_tests:
+          - not_null
+
+  - name: stg_customers
+    description: "Клиенты из последнего снимка RAW (batch_id = max)."
+    columns:
+      - name: customer_id
+        description: "Уникальный идентификатор клиента."
+        data_tests:
+          - not_null
+          - unique
+      - name: city
+        description: "Город клиента."
+      - name: state
+        description: "Штат клиента (две буквы)."
+
+  - name: stg_returns
+    description: "Возвраты из файловых батчей: последняя версия каждого return_id."
+    columns:
+      - name: return_id
+        description: "Уникальный идентификатор возврата."
+        data_tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: "Заказ, по которому оформлен возврат."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: refund_amount
+        description: "Сумма возврата."
+        data_tests:
+          - not_null
