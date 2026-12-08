@@ -112,6 +112,9 @@ jobs:
                 threads: 4
           EOF
 
+      - name: dbt source freshness
+        run: dbt source freshness --project-dir dbt --profiles-dir dbt
+
       - name: dbt parse
         run: dbt parse --project-dir dbt --profiles-dir dbt
 
