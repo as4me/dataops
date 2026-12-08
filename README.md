@@ -262,7 +262,7 @@ Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 2. **`dbt-checks`** — запускается после `python-checks`, поднимает
    PostgreSQL 16 как service container, создаёт схемы `ops`/`raw`,
    загружает sample-данные и фикстуры, выполняет `raw_quality_check`,
-   затем `dbt parse`, `dbt compile`, `dbt run`, `dbt test`.
+   затем `dbt source freshness`, `dbt parse`, `dbt compile`, `dbt run`, `dbt test`.
 
 CI не вызывает DummyJSON: товары берутся из
 `data/samples/inventory_sample.csv`, возвраты — из
@@ -350,5 +350,6 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 - [Критерии оценки](docs/GRADING.md)
 - [Архитектура](docs/architecture.md)
 - [Источники данных](docs/sources.md)
+- [Data Quality: матрица тестов](docs/data-quality.md)
 - [Окружения Dev/CI/Prod](docs/environments.md)
 - [Runbook отката](docs/runbooks/rollback.md)
