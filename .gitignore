@@ -1,35 +1,11 @@
-# Игнор для репозитория задания (шаблон)
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editors
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# Python
+.env
+dbt/profiles.yml
+dbt/target/
+dbt/logs/
+dbt/.user.yml
+dbt/dbt_packages/
 __pycache__/
-*.py[cod]
+*.pyc
+.pytest_cache/
 .venv/
 venv/
-.env
-.env.*
-!.env.example
-
-# Secrets
-*.pem
-*.key
-credentials*.json
-secrets/
-
-# Data (крупные дампы не коммитить в студенческих проектах)
-*.parquet
-*.dump
-*.sql.gz
-
-# Docker / local
-.tmp/
-.cache/
