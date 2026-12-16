@@ -1,4 +1,4 @@
-# DataOps Labs 1–6 — учебный E-commerce pipeline
+# DataOps Labs 1–7 — учебный E-commerce pipeline
 
 Учебный проект по дисциплине **«Основы DataOps»**. Репозиторий является форком
 курса [as4me/dataops](https://github.com/as4me/dataops); материалы лекций и практик
@@ -17,6 +17,7 @@
 | 4 | Data as Code и Git | dbt-проект, `source()`/`stg_orders`, описания колонок, issue #3, schema change drill |
 | 5 | CI/CD | GitHub Actions на PR: `python-checks` + `dbt-checks` с PostgreSQL 16, sample-данными и запуском `dbt run/test` |
 | 6 | Data Quality | 16 dbt-тестов, 6 измерений качества, freshness 24/48ч, демо orphan FK и устаревших данных |
+| 7 | Monitoring и Observability | журнал `meta.ingestion_log`, SLA/SLO/SLI в `docs/slo.md`, 5 SQL-запросов для дашборда, volume anomaly < 20% baseline, P1/P3 алерты в консоль и `monitoring/last_alert.txt` |
 
 ---
 
@@ -78,6 +79,7 @@ flowchart LR
 ├── docs/                     # ТЗ, архитектура, отчёты по лабам, защита
 ├── ingestion/
 │   ├── db.py                 # общие настройки подключения
+│   ├── observability.py      # журнал запусков, volume anomaly, алерты
 │   ├── load_ops_snapshot.py  # PostgreSQL ops → RAW
 │   ├── load_inventory.py     # DummyJSON → RAW
 │   └── load_returns.py       # CSV → RAW (идемпотентно)
@@ -88,8 +90,10 @@ flowchart LR
 │   └── raw_quality_check.py  # проверки RAW перед dbt
 ├── sql/
 │   ├── init_ops.sql          # схема ops + customers/orders
-│   └── init_raw.sql          # схема raw + raw_* таблицы
+│   ├── init_raw.sql          # схема raw + raw_* таблицы
+│   └── init_meta.sql         # схема meta + ingestion_log (мониторинг)
 ├── dag_orchestrator.py       # оркестратор pipeline (замена Airflow)
+├── monitoring/               # runtime-алерты (last_alert.txt, в gitignore)
 ├── docker-compose.yml
 ├── requirements.txt
 └── README.md
@@ -122,13 +126,15 @@ docker compose ps
 ```
 
 При **первом** запуске (пустой volume) PostgreSQL автоматически выполнит
-`sql/init_ops.sql` и `sql/init_raw.sql` и создаст схемы `ops` и `raw`.
+`sql/init_ops.sql`, `sql/init_raw.sql` и `sql/init_meta.sql` и создаст схемы
+`ops`, `raw` и `meta`.
 
 Если контейнер уже был создан раньше, примените скрипты вручную:
 
 ```powershell
 Get-Content -Raw sql/init_ops.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U dataops -d shop
 Get-Content -Raw sql/init_raw.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U dataops -d shop
+Get-Content -Raw sql/init_meta.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U dataops -d shop
 ```
 
 Если вы поменяли `POSTGRES_PASSWORD` после первого запуска, старый пароль остался
@@ -335,6 +341,52 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 
 ---
 
+## Monitoring и Observability (лаба 7)
+
+Документация: [SLA/SLO/SLI и алерты](docs/slo.md),
+[SQL-запросы для дашборда](docs/dashboard_queries.sql).
+
+- **`meta.ingestion_log`** — журнал шагов pipeline: `run_id`, `pipeline_name`,
+  `task_name`, время старта/финиша, `duration_seconds`, `status`, `row_count`,
+  `batch_id`, `source_system`, `error_message`;
+- **`ingestion/observability.py`** — запись в журнал (`log_task`), baseline
+  (`get_baseline`), правило аномалии объёма (`is_volume_anomaly`) и алерты
+  (`write_alert`);
+- **`dag_orchestrator.py`** пишет 6 строк на запуск и при ошибке задачи или
+  аномалии объёма останавливает pipeline с кодом возврата 1;
+- **volume anomaly**: если `row_count < 0.2 * baseline` (baseline — медиана
+  последних 5 успешных запусков задачи) → задача `failed`, `P3 ALERT`,
+  дальнейшие шаги не выполняются;
+- **алерты**: `P1` — упавшая задача/`dbt_test` (риск нарушения SLA),
+  `P3` — аномалия объёма; выводятся в консоль и в `monitoring/last_alert.txt`.
+
+Применить схему мониторинга в существующей базе:
+
+```powershell
+Get-Content -Raw sql/init_meta.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U dataops -d shop
+```
+
+Проверить журнал:
+
+```powershell
+docker compose exec -T postgres psql -U dataops -d shop -c "SELECT run_id, task_name, status, row_count, duration_seconds, error_message FROM meta.ingestion_log ORDER BY log_id;"
+```
+
+Демо volume anomaly (урезанный CSV возвратов — только заголовок):
+
+```powershell
+Copy-Item data/returns/incoming/returns_2017-04-02.csv $env:TEMP/returns_backup.csv
+Set-Content data/returns/incoming/returns_2017-04-02.csv "return_id,order_id,return_date,return_reason,refund_amount"
+python dag_orchestrator.py --date 2017-04-02   # P3 ALERT, код возврата 1
+Copy-Item $env:TEMP/returns_backup.csv data/returns/incoming/returns_2017-04-02.csv -Force
+python dag_orchestrator.py --date 2017-04-02   # снова успешно
+```
+
+> Для локального запуска `load_api_inventory` без ожидания DummyJSON
+> используется `DUMMYJSON_URL=file:///.../inventory_fixture.json`.
+
+---
+
 ## Известные ограничения
 
 - CORE и MART пока не реализованы: в dbt есть только STAGING.
@@ -345,6 +397,11 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 - BI-дашборд пока не подключён.
 - DummyJSON может отвечать дольше 30 секунд: для локальных демо используется
   JSON-фикстура через `DUMMYJSON_URL`, в CI внешний API не вызывается.
+- Мониторинг локальный: Grafana/Metabase не подключены, алерты пишутся в
+  консоль и `monitoring/last_alert.txt` (отправки email/Slack нет).
+- SLA и freshness марти `mart_sales_daily` описаны как целевой контракт:
+  CORE/MART пока не реализованы, поэтому freshness считается по последнему
+  успешному `dbt_test`.
 
 ---
 
@@ -356,5 +413,7 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 - [Архитектура](docs/architecture.md)
 - [Источники данных](docs/sources.md)
 - [Data Quality: матрица тестов](docs/data-quality.md)
+- [SLA, SLO, SLI и алерты](docs/slo.md)
+- [SQL-запросы для дашборда](docs/dashboard_queries.sql)
 - [Окружения Dev/CI/Prod](docs/environments.md)
 - [Runbook отката](docs/runbooks/rollback.md)

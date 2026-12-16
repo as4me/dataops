@@ -80,6 +80,7 @@ jobs:
         run: |
           psql -h localhost -U dataops -d shop -v ON_ERROR_STOP=1 -f sql/init_ops.sql
           psql -h localhost -U dataops -d shop -v ON_ERROR_STOP=1 -f sql/init_raw.sql
+          psql -h localhost -U dataops -d shop -v ON_ERROR_STOP=1 -f sql/init_meta.sql
 
       - name: Seed sample data
         run: |
