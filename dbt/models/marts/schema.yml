@@ -1,0 +1,118 @@
+version: 2
+
+models:
+  - name: mart_sales_daily
+    description: >
+      Ежедневная статистика заказов интернет-магазина.
+      Одна строка соответствует одному дню оформления заказов.
+    config:
+      tags: ["mart", "sales"]
+
+    columns:
+      - name: order_date
+        description: "Дата оформления заказов."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: orders_count
+        description: "Общее количество заказов за день."
+        data_tests:
+          - not_null
+
+      - name: customers_count
+        description: "Количество уникальных покупателей за день."
+        data_tests:
+          - not_null
+
+      - name: delivered_orders_count
+        description: >
+          Количество доставленных заказов среди заказов,
+          оформленных в данный день.
+        data_tests:
+          - not_null
+
+  - name: mart_customer_metrics
+    description: >
+      Аналитика покупательской активности.
+      Одна строка соответствует одному уникальному покупателю,
+      совершившему хотя бы один заказ.
+    config:
+      tags: ["mart", "customers", "pii"]
+
+    columns:
+      - name: customer_unique_id
+        description: "Уникальный идентификатор покупателя."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: orders_count
+        description: "Общее количество заказов покупателя."
+        data_tests:
+          - not_null
+
+      - name: delivered_orders_count
+        description: "Количество доставленных заказов покупателя."
+        data_tests:
+          - not_null
+
+      - name: first_order_date
+        description: "Дата первого заказа покупателя."
+        data_tests:
+          - not_null
+
+      - name: last_order_date
+        description: "Дата последнего заказа покупателя."
+        data_tests:
+          - not_null
+
+  - name: mart_product_inventory
+    description: >
+      Аналитика товарных остатков по последнему выбранному
+      снимку данных о товарах. Позволяет оценивать стоимость
+      остатков и выявлять заканчивающиеся товары.
+    config:
+      tags: ["mart", "inventory"]
+
+    columns:
+      - name: product_id
+        description: "Уникальный идентификатор товара."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: product_name
+        description: "Название товара."
+
+      - name: price
+        description: "Цена одной единицы товара."
+
+      - name: stock
+        description: "Количество единиц товара на складе."
+
+      - name: rating
+        description: "Рейтинг товара в источнике."
+
+      - name: availability_status
+        description: "Статус доступности товара из источника."
+
+      - name: inventory_value
+        description: "Стоимость остатков товара, price × stock."
+
+      - name: stock_status
+        description: >
+          Рассчитанный статус наличия товара.
+          Нулевой остаток — Out of stock,
+          от 1 до 9 — Low stock,
+          от 10 — In stock,
+          отсутствие значения — Unknown.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "Out of stock"
+                  - "Low stock"
+                  - "In stock"
+                  - "Unknown"
