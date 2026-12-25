@@ -1,4 +1,4 @@
-# DataOps Labs 1–7 — учебный E-commerce pipeline
+# DataOps Labs 1–8 — учебный E-commerce pipeline
 
 Учебный проект по дисциплине **«Основы DataOps»**. Репозиторий является форком
 курса [as4me/dataops](https://github.com/as4me/dataops); материалы лекций и практик
@@ -18,6 +18,7 @@
 | 5 | CI/CD | GitHub Actions на PR: `python-checks` + `dbt-checks` с PostgreSQL 16, sample-данными и запуском `dbt run/test` |
 | 6 | Data Quality | 16 dbt-тестов, 6 измерений качества, freshness 24/48ч, демо orphan FK и устаревших данных |
 | 7 | Monitoring и Observability | журнал `meta.ingestion_log`, SLA/SLO/SLI в `docs/slo.md`, 5 SQL-запросов для дашборда, volume anomaly < 20% baseline, P1/P3 алерты в консоль и `monitoring/last_alert.txt` |
+| 8 | Metadata, Lineage и Governance | 3 витрины, граф зависимостей, [каталог данных](docs/data-catalog.md) и [политика доступа](docs/access-policy.md) |
 
 ---
 
@@ -35,10 +36,16 @@ flowchart LR
     D --> R["RAW<br/>raw_customers, raw_orders"]
     E --> R2["RAW<br/>raw_inventory"]
     F --> R3["RAW<br/>raw_returns"]
-    R --> S["dbt STAGING<br/>stg_orders"]
-    R2 --> S
-    R3 --> S
-    S --> X["CORE / MART<br/>(следующие лабы)"]
+    R --> O["stg_orders"]
+    R --> C1["stg_customers"]
+    R2 --> I["stg_inventory"]
+    R3 --> T["stg_returns"]
+    O --> F1["core.fact_orders"]
+    F1 --> M1["mart_sales_daily"]
+    C1 --> M1
+    F1 --> M2["mart_customer_metrics"]
+    C1 --> M2
+    I --> M3["mart_product_inventory"]
 ```
 
 Подробно: [docs/architecture.md](docs/architecture.md).
@@ -67,11 +74,10 @@ flowchart LR
 │   ├── profiles.yml.example  # шаблон подключения (profiles.yml в gitignore)
 │   ├── models/
 │   │   ├── sources.yml
-│   │   └── staging/
-│   │       ├── stg_orders.sql
-│   │       ├── stg_customers.sql
-│   │       ├── stg_returns.sql
-│   │       └── schema.yml
+│   │   ├── staging/          # заказы, клиенты, товары и возвраты
+│   │   ├── core/             # fact_orders.sql
+│   │   └── marts/            # 3 витрины и schema.yml
+│   ├── macros/               # generate_schema_name.sql
 │   └── tests/                # singular-тесты dbt
 │       ├── assert_return_after_order.sql
 │       ├── assert_refund_amount_positive.sql
@@ -387,9 +393,40 @@ python dag_orchestrator.py --date 2017-04-02   # снова успешно
 
 ---
 
+## Модели данных
+
+В лабораторной №8 мы проследили [путь показателя orders_count](docs/lineage.md) от заказа в PostgreSQL до дневной статистики. В dbt восемь моделей. Четыре представления STAGING подготавливают заказы, клиентов, товары и возвраты. Таблица [core.fact_orders](dbt/models/core/fact_orders.sql) хранит одну строку на заказ и выделяет дату оформления из времени покупки.
+
+### Витрины MART
+
+| Витрина | Что означает одна строка | На какой вопрос отвечает |
+|---|---|---|
+| [mart_sales_daily](dbt/models/marts/mart_sales_daily.sql) | День, в который оформляли заказы | Сколько было заказов и уникальных покупателей? Сколько заказов этого дня получили статус `delivered`? |
+| [mart_customer_metrics](dbt/models/marts/mart_customer_metrics.sql) | Покупатель с заказами, определённый по `customer_unique_id` | Сколько заказов оформил покупатель, сколько доставлено, когда были первый и последний заказы? |
+| [mart_product_inventory](dbt/models/marts/mart_product_inventory.sql) | Товар в выбранном снимке каталога | Сколько единиц осталось, какова их стоимость по текущей цене и что заканчивается? |
+
+Заказы и клиенты соединяются по `customer_id`. Для подсчёта разных покупателей используется `customer_unique_id`. Витрина товаров получает остатки из `stg_inventory`. Возвраты пока используются в проверках качества.
+
+В [schema.yml](dbt/models/marts/schema.yml) описаны три витрины и 17 колонок. Тег `mart` позволяет выбрать все витрины одной командой. У клиентской витрины есть дополнительный тег `pii`. В проекте 31 тест данных dbt, из них 15 проверяют витрины.
+
+### Как открыть dbt Docs
+
+После загрузки RAW и настройки подключения выполнить из корня проекта в CMD. Знак `+` перед селектором включает родительские модели.
+
+```cmd
+dbt run --project-dir dbt --profiles-dir dbt --select +tag:mart
+dbt test --project-dir dbt --profiles-dir dbt --select tag:mart
+dbt docs generate --project-dir dbt --profiles-dir dbt
+dbt docs serve --project-dir dbt --profiles-dir dbt --host 127.0.0.1 --port 8081
+```
+
+Пока сервер работает, открыть [dbt Docs](http://127.0.0.1:8081/) и выбрать **Database → shop → mart**. На странице модели доступны описания колонок, SQL и граф зависимостей. Для остановки сервера нажать Ctrl+C. Без запуска сервера можно посмотреть [скриншот графа](docs/images/lineage_orders.png).
+
+---
+
 ## Известные ограничения
 
-- CORE и MART пока не реализованы: в dbt есть только STAGING.
+- В выборке нет позиций заказов и платежей. Стоимость остатков в витрине товаров равна `price × stock`. Выручку по этим данным рассчитать нельзя.
 - Вместо Apache Airflow используется учебный оркестратор на Python
   (по условию практики 3 допускается замена с описанием перехода на Airflow).
 - Отдельного Prod-стенда нет: деплой после merge описан в
@@ -399,14 +436,15 @@ python dag_orchestrator.py --date 2017-04-02   # снова успешно
   JSON-фикстура через `DUMMYJSON_URL`, в CI внешний API не вызывается.
 - Мониторинг локальный: Grafana/Metabase не подключены, алерты пишутся в
   консоль и `monitoring/last_alert.txt` (отправки email/Slack нет).
-- SLA и freshness марти `mart_sales_daily` описаны как целевой контракт:
-  CORE/MART пока не реализованы, поэтому freshness считается по последнему
-  успешному `dbt_test`.
+- Для `mart_sales_daily` установлен целевой срок 08:00 МСК. Мониторинг использует время последнего успешного `dbt_test` как косвенный показатель. Полноту продаж за вчера нужно проверять отдельно.
 
 ---
 
 ## Документация
 
+- [Происхождение показателя orders_count](docs/lineage.md)
+- [Каталог данных и владельцы](docs/data-catalog.md)
+- [Политика доступа](docs/access-policy.md)
 - [Техническое задание](docs/TZ.md)
 - [Чеклист сдачи](docs/CHECKLIST.md)
 - [Критерии оценки](docs/GRADING.md)
