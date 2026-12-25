@@ -103,10 +103,9 @@ models:
       - name: stock_status
         description: >
           Рассчитанный статус наличия товара.
-          Нулевой остаток — Out of stock,
-          от 1 до 9 — Low stock,
-          от 10 — In stock,
-          отсутствие значения — Unknown.
+          При нулевом остатке статус Out of stock, при остатке
+          от 1 до 9 единиц Low stock, при 10 и более In stock.
+          Если количество неизвестно, статус Unknown.
         data_tests:
           - not_null
           - accepted_values:

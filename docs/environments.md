@@ -32,7 +32,7 @@ python dag_orchestrator.py --date 2017-04-02
 ```
 
 Пароль и параметры подключения берутся из `.env` (файл в `.gitignore`).
-Dev — единственное окружение, где разработчик может менять данные вручную.
+Dev - единственное окружение, где разработчик может менять данные вручную.
 
 ## CI
 
@@ -41,18 +41,18 @@ Dev — единственное окружение, где разработчи
 
 Два job:
 
-1. `python-checks` — установка `requirements.txt`, проверка синтаксиса
+1. `python-checks` - установка `requirements.txt`, проверка синтаксиса
    (`compileall`) и `pytest`.
-2. `dbt-checks` — зависит от `python-checks`, поднимает PostgreSQL 16 как
+2. `dbt-checks` - зависит от `python-checks`, поднимает PostgreSQL 16 как
    service container, создаёт схемы `ops` и `raw`, загружает sample-данные,
    выполняет проверки RAW, затем `dbt parse`, `dbt compile`, `dbt run`,
    `dbt test`.
 
 Данные в CI детерминированные:
 
-- `ops.customers` и `ops.orders` — из `data/samples/*.csv`;
-- возвраты — `data/returns/incoming/returns_2017-04-02.csv`;
-- товары — `data/samples/inventory_sample.csv` (фикстура, а не DummyJSON,
+- `ops.customers` и `ops.orders` - из `data/samples/*.csv`;
+- возвраты - `data/returns/incoming/returns_2017-04-02.csv`;
+- товары - `data/samples/inventory_sample.csv` (фикстура, а не DummyJSON,
   чтобы CI не зависел от внешнего API).
 
 Секреты: в CI используется временный пароль `ci_password` только для
@@ -93,9 +93,9 @@ service container. Пароли Dev/Prod в репозиторий не попа
 
 Не деплоится:
 
-- `.env` и `dbt/profiles.yml` — секреты и локальные настройки;
-- `data/returns/incoming/**` — ежедневные данные, они приходят в Prod отдельно;
-- `dbt/target/`, `dbt/logs/` — артефакты сборки.
+- `.env` и `dbt/profiles.yml` - секреты и локальные настройки;
+- `data/returns/incoming/**` - ежедневные данные, они приходят в Prod отдельно;
+- `dbt/target/`, `dbt/logs/` - артефакты сборки.
 
 Порядок после merge:
 
@@ -103,7 +103,7 @@ service container. Пароли Dev/Prod в репозиторий не попа
 2. В Prod обновляется код (pull/reset до `main`).
 3. Запускается ingestion за нужную дату.
 4. Выполняются `raw_quality_check`, `dbt run`, `dbt test`.
-5. При ошибке — [rollback runbook](runbooks/rollback.md).
+5. При ошибке - [rollback runbook](runbooks/rollback.md).
 
-Автоматического деплоя в Prod в рамках лабы нет: шаги 2–4 выполняются
+Автоматического деплоя в Prod в рамках лабы нет: шаги 2-4 выполняются
 по runbook вручную. Это осознанное ограничение, а не скрытая автоматизация.

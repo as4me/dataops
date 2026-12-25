@@ -7,7 +7,7 @@
 3. кого оповещать.
 
 Все команды выполняются из корня репозитория. Пароль PostgreSQL берётся из
-переменных окружения (`.env` в Dev, секреты — в CI/Prod).
+переменных окружения (`.env` в Dev, секреты - в CI/Prod).
 
 ## Когда включать rollback
 
@@ -90,7 +90,7 @@ WHERE batch_id = (SELECT MAX(batch_id) FROM raw.raw_orders)
 Поэтому плохой батч с максимальным `batch_id` нельзя просто «переждать»:
 он будет попадать в STAGING, пока существует.
 
-Вариант A — удалить плохой батч и вернуться к предыдущему:
+Вариант A - удалить плохой батч и вернуться к предыдущему:
 
 ```powershell
 psql -h localhost -U dataops -d shop -c "DELETE FROM raw.raw_orders    WHERE batch_id = 'ops_2026-12-07';"
@@ -99,7 +99,7 @@ psql -h localhost -U dataops -d shop -c "DELETE FROM raw.raw_customers WHERE bat
 
 После удаления `MAX(batch_id)` укажет на предыдущий хороший снимок.
 
-Вариант B — перезалить тот же батч исправленным источником:
+Вариант B - перезалить тот же батч исправленным источником:
 
 ```powershell
 python ingestion/load_ops_snapshot.py --batch-id ops_2026-12-07
@@ -124,45 +124,28 @@ python ingestion/load_inventory.py --batch-id inventory_2026-12-07
 После любой операции с RAW обязательно пересоберите STAGING и прогоните
 проверки (раздел 3).
 
-## 3. Пересчёт данных за день
+## 3. Пересчёт витрин после исправления заказов
 
-Сейчас в dbt реализован только слой STAGING (`stg_orders`, `stg_customers`,
-`stg_returns`), CORE и MART ещё не созданы. Поэтому «пересчёт mart за день»
-на текущем этапе означает пересборку STAGING из исправленного RAW.
+Витрины строятся целиком. Исправление одного дня в RAW попадёт в отчёт, только если его содержит выбранный снимок. Модели `stg_orders` и `stg_customers` выбирают максимальный `batch_id` каждая в своей таблице.
 
-1. Убедитесь, что в RAW лежит нужный батч:
+1. Проверьте, что загружены нужные снимки и даты партий заказов и клиентов совпадают.
 
    ```powershell
-   psql -h localhost -U dataops -d shop -c "SELECT batch_id, COUNT(*) FROM raw.raw_orders GROUP BY batch_id ORDER BY batch_id;"
+   docker compose exec -T postgres psql -U dataops -d shop -c "SELECT MAX(batch_id) AS orders_batch FROM raw.raw_orders; SELECT MAX(batch_id) AS customers_batch FROM raw.raw_customers;"
    ```
 
-2. Пересоберите модель (view пересоздаётся при каждом `dbt run`):
+2. Из корня проекта пересоберите модели и проверьте данные. Команда `dbt run` обновит представления STAGING, таблицу `core.fact_orders` и три витрины MART.
 
    ```powershell
-   dbt run --project-dir dbt --profiles-dir dbt --select stg_orders
+   dbt run --project-dir dbt --profiles-dir dbt
+   dbt test --project-dir dbt --profiles-dir dbt
    ```
 
-3. Прогоните тесты:
+3. Сверьте число заказов, число уникальных ключей и сумму дневных показателей. Все три числа должны совпасть. Дополнительно сравните данные исправленного дня с источником.
 
    ```powershell
-   dbt test --project-dir dbt --profiles-dir dbt --select stg_orders
+   docker compose exec -T postgres psql -U dataops -d shop -c "SELECT COUNT(*) AS orders, COUNT(DISTINCT order_id) AS unique_orders, (SELECT SUM(orders_count) FROM mart.mart_sales_daily) AS mart_orders FROM core.fact_orders;"
    ```
-
-4. Проверьте количество строк и отсутствие дублей:
-
-   ```powershell
-   psql -h localhost -U dataops -d shop -c "SELECT COUNT(*) AS rows, COUNT(DISTINCT order_id) AS unique_orders FROM staging.stg_orders;"
-   ```
-
-Когда появятся CORE/MART, пересчёт выполняется по их моделям:
-
-```powershell
-dbt run  --project-dir dbt --profiles-dir dbt --select <модель>
-dbt test --project-dir dbt --profiles-dir dbt --select <модель>
-```
-
-Если модель станет incremental, для полного пересчёта добавляется
-`--full-refresh`.
 
 ## 4. Проверка после отката
 
@@ -170,10 +153,10 @@ dbt test --project-dir dbt --profiles-dir dbt --select <модель>
 
 - [ ] `python scripts/raw_quality_check.py` завершился с кодом 0;
 - [ ] `dbt run` завершился без ошибок;
-- [ ] `dbt test` — все тесты PASS;
+- [ ] `dbt test` - все тесты PASS;
 - [ ] в `staging.stg_orders` столько строк, сколько ожидается (200 для sample);
 - [ ] нет дублей `order_id`;
-- [ ] цифры в отчёте совпадают с предыдущим хорошим днём.
+- [ ] показатели исправленного дня совпадают с проверенными данными за эту же дату.
 
 Если хотя бы один пункт не выполнен, откат не завершён.
 

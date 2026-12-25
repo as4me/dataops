@@ -1,6 +1,6 @@
 # Data Quality: матрица тестов и результаты
 
-Документ закрывает задания A–D практики 6: какие проверки качества есть в проекте,
+Документ закрывает задания A-D практики 6: какие проверки качества есть в проекте,
 какое измерение они закрывают, как запускаются и как срабатывают на дефектах.
 
 ## Матрица тестов
@@ -29,12 +29,12 @@
 
 ## Измерения качества
 
-- **Completeness** — нет ли пустых обязательных полей.
-- **Uniqueness** — нет ли дублей ключей.
-- **Referential Integrity** — не ссылается ли строка на несуществующую запись.
-- **Validity** — допустимые значения (статус из списка, сумма не отрицательная).
-- **Freshness** — данные не устарели.
-- **Business Rules** — логика предметной области (возврат не раньше заказа).
+- **Completeness** - нет ли пустых обязательных полей.
+- **Uniqueness** - нет ли дублей ключей.
+- **Referential Integrity** - не ссылается ли строка на несуществующую запись.
+- **Validity** - допустимые значения (статус из списка, сумма не отрицательная).
+- **Freshness** - данные не устарели.
+- **Business Rules** - логика предметной области (возврат не раньше заказа).
 
 ## Как запускать
 
@@ -58,7 +58,7 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 2. Снимок в RAW: `python ingestion/load_ops_snapshot.py --batch-id ops_2026-12-08`.
 3. `dbt run`, затем `dbt test` → **PASS=15, ERROR=1**. Упал тест
    `relationships_stg_orders_customer_id__customer_id__ref_stg_customers_`,
-   dbt показал «Got 1 result» — ровно заказ-призрак.
+   dbt показал «Got 1 result» - ровно заказ-призрак.
 4. Заказ удалён, снимок перезалит, тесты снова **PASS=16, ERROR=0**.
 
 ### D. Freshness и отсутствующий CSV
@@ -69,7 +69,7 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
    `python dag_orchestrator.py --date 2026-12-08`: задача `load_returns`
    упала 3 раза, pipeline остановился **до** `dbt run` и `dbt test`.
 3. Файл возвращён → pipeline прошёл целиком, `PASS=16`, а
-   `dbt source freshness` — **4 PASS**.
+   `dbt source freshness` - **4 PASS**.
 
 ## Ограничения и принятые решения
 
@@ -80,4 +80,4 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 - Freshness проверяется отдельной командой, поэтому в CI добавлен
   шаг `dbt source freshness`.
 - Пороговые значения 24/48 часов выбраны как «сутки на реагирование,
-  двое — уже инцидент»; для реального Prod их надо согласовать с SLA.
+  двое - уже инцидент»; для реального Prod их надо согласовать с SLA.

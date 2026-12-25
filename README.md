@@ -1,8 +1,8 @@
-# DataOps Labs 1–8 — учебный E-commerce pipeline
+# DataOps Labs 1-8 - учебный E-commerce pipeline
 
 Учебный проект по дисциплине **«Основы DataOps»**. Репозиторий является форком
 курса [as4me/dataops](https://github.com/as4me/dataops); материалы лекций и практик
-лежат в папках `lectures/` и `practices/`, а код проекта — в корне репозитория.
+лежат в папках `lectures/` и `practices/`, а код проекта - в корне репозитория.
 
 Студент: [linzaiq-afk](https://github.com/linzaiq-afk)
 
@@ -54,11 +54,11 @@ flowchart LR
 
 ## Технологический стек
 
-- **Python 3.10+** — ingestion и оркестратор;
-- **PostgreSQL 16** — операционная БД `ops` и слой `raw`;
-- **Docker Compose** — воспроизводимый запуск PostgreSQL;
-- **dbt Core + dbt-postgres** — трансформации и документация моделей;
-- **Git / GitHub** — ветки, коммиты, Pull Request, история изменений.
+- **Python 3.10+** - ingestion и оркестратор;
+- **PostgreSQL 16** - операционная БД `ops` и слой `raw`;
+- **Docker Compose** - воспроизводимый запуск PostgreSQL;
+- **dbt Core + dbt-postgres** - трансформации и документация моделей;
+- **Git / GitHub** - ветки, коммиты, Pull Request, история изменений.
 
 ---
 
@@ -246,7 +246,7 @@ dbt test --project-dir dbt --profiles-dir dbt --select stg_orders
 
 Модель `stg_orders` читает `source('raw', 'raw_orders')`, берёт последний снимок
 (`batch_id = max(batch_id)`), приводит типы и переименовывает поля.
-Описания модели и колонок — в `dbt/models/staging/schema.yml`.
+Описания модели и колонок - в `dbt/models/staging/schema.yml`.
 
 ### Git-история лабы 4
 
@@ -274,15 +274,15 @@ Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 Два job:
 
-1. **`python-checks`** — установка `requirements.txt`, проверка синтаксиса
+1. **`python-checks`** - установка `requirements.txt`, проверка синтаксиса
    (`python -m compileall`) и `pytest`.
-2. **`dbt-checks`** — запускается после `python-checks`, поднимает
+2. **`dbt-checks`** - запускается после `python-checks`, поднимает
    PostgreSQL 16 как service container, создаёт схемы `ops`/`raw`,
    загружает sample-данные и фикстуры, выполняет `raw_quality_check`,
    затем `dbt source freshness`, `dbt parse`, `dbt compile`, `dbt run`, `dbt test`.
 
 CI не вызывает DummyJSON: товары берутся из
-`data/samples/inventory_sample.csv`, возвраты — из
+`data/samples/inventory_sample.csv`, возвраты - из
 `data/returns/incoming/returns_2017-04-02.csv`. Ошибки не глотаются:
 `|| true` в workflow нет.
 
@@ -313,13 +313,13 @@ pytest -q
 | Returns CSV | файлы | возвраты по дням |
 
 Полное описание: [docs/sources.md](docs/sources.md).
-Полный датасет Olist в Git не коммитится — только sample по 200 строк.
+Полный датасет Olist в Git не коммитится - только sample по 200 строк.
 
 ---
 
 ## Data Quality (лаба 6)
 
-Матрица тестов, измерения и результаты демо —
+Матрица тестов, измерения и результаты демо -
 в [docs/data-quality.md](docs/data-quality.md).
 
 - **16 dbt-тестов**: 13 generic (`not_null`, `unique`, `relationships`,
@@ -341,7 +341,7 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 Демонстрация срабатывания:
 
 - **orphan FK**: заказ с несуществующим `customer_id` → тест `relationships`
-  падает с «Got 1 result»; после удаления заказа — снова 16 PASS;
+  падает с «Got 1 result»; после удаления заказа - снова 16 PASS;
 - **freshness**: устаревшие данные → `ERROR STALE`; отсутствующий CSV →
   `load_returns` падает, и pipeline останавливается до `dbt run`.
 
@@ -352,19 +352,19 @@ dbt source freshness  --project-dir dbt --profiles-dir dbt
 Документация: [SLA/SLO/SLI и алерты](docs/slo.md),
 [SQL-запросы для дашборда](docs/dashboard_queries.sql).
 
-- **`meta.ingestion_log`** — журнал шагов pipeline: `run_id`, `pipeline_name`,
+- **`meta.ingestion_log`** - журнал шагов pipeline: `run_id`, `pipeline_name`,
   `task_name`, время старта/финиша, `duration_seconds`, `status`, `row_count`,
   `batch_id`, `source_system`, `error_message`;
-- **`ingestion/observability.py`** — запись в журнал (`log_task`), baseline
+- **`ingestion/observability.py`** - запись в журнал (`log_task`), baseline
   (`get_baseline`), правило аномалии объёма (`is_volume_anomaly`) и алерты
   (`write_alert`);
 - **`dag_orchestrator.py`** пишет 6 строк на запуск и при ошибке задачи или
   аномалии объёма останавливает pipeline с кодом возврата 1;
-- **volume anomaly**: если `row_count < 0.2 * baseline` (baseline — медиана
+- **volume anomaly**: если `row_count < 0.2 * baseline` (baseline - медиана
   последних 5 успешных запусков задачи) → задача `failed`, `P3 ALERT`,
   дальнейшие шаги не выполняются;
-- **алерты**: `P1` — упавшая задача/`dbt_test` (риск нарушения SLA),
-  `P3` — аномалия объёма; выводятся в консоль и в `monitoring/last_alert.txt`.
+- **алерты**: `P1` - упавшая задача/`dbt_test` (риск нарушения SLA),
+  `P3` - аномалия объёма; выводятся в консоль и в `monitoring/last_alert.txt`.
 
 Применить схему мониторинга в существующей базе:
 
@@ -378,7 +378,7 @@ Get-Content -Raw sql/init_meta.sql | docker compose exec -T postgres psql -v ON_
 docker compose exec -T postgres psql -U dataops -d shop -c "SELECT run_id, task_name, status, row_count, duration_seconds, error_message FROM meta.ingestion_log ORDER BY log_id;"
 ```
 
-Демо volume anomaly (урезанный CSV возвратов — только заголовок):
+Демо volume anomaly (урезанный CSV возвратов - только заголовок):
 
 ```powershell
 Copy-Item data/returns/incoming/returns_2017-04-02.csv $env:TEMP/returns_backup.csv

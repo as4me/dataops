@@ -1,32 +1,39 @@
-# Архитектура
+# Архитектура интернет-магазина
 
-## Целевая схема слоёв
+## Поток данных после лабораторной №8
+
+Три загрузчика на Python записывают данные в RAW. С этого слоя начинаются зависимости dbt. Стрелки показывают, откуда каждая модель читает данные.
 
 ```mermaid
-flowchart TD
-    A["Sources: PostgreSQL / DummyJSON / CSV"] --> B["Ingestion: Python"]
-    B --> C["RAW: raw_orders, raw_customers, raw_returns, raw_inventory"]
-    C --> D["STAGING: stg_orders, stg_customers, stg_returns"]
-    D --> E["CORE: fact_orders, dim_customers, dim_products, fact_returns"]
-    E --> F["MART: mart_sales_daily, mart_product_performance, mart_customer_metrics"]
-    F --> G["BI / Analytics"]
+flowchart LR
+    OPS["PostgreSQL ops"] --> L["load_ops_snapshot"]
+    L --> O["raw_orders"] --> SO["stg_orders"] --> F["core.fact_orders"]
+    L --> C["raw_customers"] --> SC["stg_customers"]
+    F --> D["mart_sales_daily"]
+    SC --> D
+    F --> M["mart_customer_metrics"]
+    SC --> M
+    API["DummyJSON"] --> LI["load_inventory"] --> I["raw_inventory"] --> SI["stg_inventory"] --> P["mart_product_inventory"]
+    CSV["CSV возвратов"] --> LR["load_returns"] --> R["raw_returns"] --> SR["stg_returns"]
 ```
 
-## Что реализовано к лабораторной №6
-
-| Слой | Статус | Файлы |
+| Слой | Статус | Назначение |
 |---|---|---|
-| Источники | готово | PostgreSQL `ops`, DummyJSON API, returns CSV |
-| Ingestion | готово | `ingestion/load_ops_snapshot.py`, `ingestion/load_inventory.py`, `ingestion/load_returns.py` |
-| RAW | готово | `sql/init_raw.sql`: `raw_orders`, `raw_customers`, `raw_returns`, `raw_inventory` |
-| STAGING | готово | `dbt/models/staging/stg_orders.sql`, `stg_customers.sql`, `stg_returns.sql` + 16 тестов |
-| CORE | план | следующие лабораторные |
-| MART | план | следующие лабораторные |
-| BI | план | следующие лабораторные |
+| Источники | готово | PostgreSQL хранит заказы и клиентов, API поставляет товары, CSV содержит возвраты |
+| Ingestion | готово | [Загрузчики](../ingestion/) переносят партии данных в RAW |
+| RAW | готово | [Четыре таблицы](../sql/init_raw.sql) хранят данные источников и метаданные загрузки |
+| STAGING | готово | [Четыре представления](../dbt/models/staging/) выбирают снимки заказов, клиентов и товаров, а также последнюю версию каждого возврата |
+| CORE | готово | [fact_orders](../dbt/models/core/fact_orders.sql) хранит одну строку на заказ и выделяет дату оформления |
+| MART | готово | [Три витрины](../dbt/models/marts/schema.yml) показывают статистику по дням, активность покупателей и остатки товаров |
+| BI | в плане | Подключить дашборды к витринам |
 
-## Production pipeline
+В проекте 8 моделей dbt и 31 тест данных. Из них 16 проверяют STAGING, ещё 15 проверяют MART. Возвраты участвуют в проверках качества. Для расчёта остатков товаров используется отдельная ветка данных из API.
 
-Ежедневный запуск (`dag_orchestrator.py`):
+[Путь показателя orders_count](lineage.md) · [Каталог данных](data-catalog.md) · [Правила доступа](access-policy.md)
+
+## Запуск пайплайна
+
+В учебном окружении [оркестратор](../dag_orchestrator.py) запускают вручную за выбранную дату.
 
 ```text
 load_ops_snapshot → load_api_inventory → load_returns
@@ -52,4 +59,4 @@ load_ops_snapshot → load_api_inventory → load_returns
 |---|---|---|
 | DEV | sample 200 строк | разработка и ручные запуски скриптов |
 | CI | sample | GitHub Actions: `python-checks` + `dbt-checks` (freshness, parse, compile, run, test) |
-| PROD | полный Olist | ежедневный pipeline и обновление витрин |
+| PROD (план) | полный Olist | Ежедневный запуск и обновление витрин. Отдельный стенд пока не развёрнут. |
